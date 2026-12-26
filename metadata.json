@@ -1,0 +1,8 @@
+{
+  "name": "SIAG Visual & Physics Studio",
+  "description": "Studio completo per generare sprite sheet 2D, modelli 3D Low-Poly GLTF, animazioni con timeline e pivot, sistemi particellari VFX/GLSL e configurazioni fisiche pronte per lo sviluppo di videogiochi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
