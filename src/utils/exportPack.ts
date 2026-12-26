@@ -1,21 +1,23 @@
 import JSZip from 'jszip';
 import {
-  AnimationClipConfig,
-  AnimationClipName,
-  AssetBlueprint,
+  CombatMoveData,
   ExportManifest,
-  PhysicsConfig,
-  VfxConfig,
-  VfxPresetId,
+  FighterPhysicsConfig,
+  GodotVfxConfig,
+  GodotVfxPresetId,
+  PbrMaterialConfig,
 } from '../types/studio';
 import {
-  buildAnimationsJson,
-  generateSpriteSheetSvg,
-  renderSvgToPngDataUrl,
-} from '../engine/spriteGenerator';
-import { exportModelToGltfString } from '../engine/model3dBuilder';
-import { buildVfxPresetsJson, generateGlslShader } from '../engine/vfxEngine';
-import { buildPhysicsJson } from '../engine/physicsEngine';
+  buildGodotPbrMaterialJson,
+  generatePs2PbrMaps,
+  rgbaBufferToPngDataUrl,
+} from '../engine/pbrTextureEngine';
+import { buildCombatTimingsJson } from '../engine/combatTimingEngine';
+import {
+  buildGodotVfxPresetsJson,
+  generateGodotShaderCode,
+} from '../engine/godotVfxEngine';
+import { buildGodotFighterPhysicsJson } from '../engine/godotFighterPhysics';
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -25,19 +27,18 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
 export function downloadTextFile(
   content: string,
   filename: string,
-  mimeType = 'application/json;charset=utf-8',
+  mime = 'application/json',
 ): void {
-  const blob = new Blob([content], { type: mimeType });
-  triggerBlobDownload(blob, filename);
+  triggerBlobDownload(new Blob([content], { type: mime }), filename);
 }
 
-export function downloadDataUrlFile(dataUrl: string, filename: string): void {
+export function downloadDataUrl(dataUrl: string, filename: string): void {
   const a = document.createElement('a');
   a.href = dataUrl;
   a.download = filename;
@@ -47,132 +48,118 @@ export function downloadDataUrlFile(dataUrl: string, filename: string): void {
 }
 
 function dataUrlToUint8Array(dataUrl: string): Uint8Array {
-  const parts = dataUrl.split(',');
-  const base64 = parts[1] || '';
+  const base64 = dataUrl.split(',')[1] ?? '';
   const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
+  const out = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+    out[i] = binary.charCodeAt(i);
   }
-  return bytes;
+  return out;
 }
 
-export interface FullPackExportPayload {
-  blueprint: AssetBlueprint;
-  clips: Record<AnimationClipName, AnimationClipConfig>;
-  activeVfx: VfxConfig;
-  allVfxPresets: Record<VfxPresetId, VfxConfig>;
-  physics: PhysicsConfig;
+export interface GodotExportPackInput {
+  pbrConfig: PbrMaterialConfig;
+  combatMoves: CombatMoveData[];
+  activeVfxPreset: GodotVfxPresetId;
+  allVfxPresets: Record<GodotVfxPresetId, GodotVfxConfig>;
+  fighterPhysics: FighterPhysicsConfig;
 }
 
 /**
- * Bundles every configured studio resource into a ready-to-use game-dev ZIP package
- * and triggers browser download.
+ * Exports a strictly Godot 4.8 Forward+ PBR package for "The Slaughter~out!?".
+ * Contains ZERO 3D character/arena meshes (.glb/.obj/.gltf), ZERO raw WebGL/GLSL,
+ * and ZERO 2D platformer physics.
  */
-export async function exportVisualPhysicsPack(
-  payload: FullPackExportPayload,
+export async function exportGodot48VisualPack(
+  input: GodotExportPackInput,
 ): Promise<ExportManifest> {
   const zip = new JSZip();
-  const safeSlug =
-    payload.blueprint.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') || 'siag-asset';
+  const files: ExportManifest['files'] = [];
 
-  const svgText = generateSpriteSheetSvg(payload.blueprint);
-  const pngDataUrl = await renderSvgToPngDataUrl(svgText, 4);
-  const pngBytes = dataUrlToUint8Array(pngDataUrl);
-  const gltfText = await exportModelToGltfString(payload.blueprint);
-  const animationsJson = JSON.stringify(
-    buildAnimationsJson(payload.blueprint, payload.clips),
-    null,
-    2,
-  );
-  const vfxJson = JSON.stringify(
-    buildVfxPresetsJson(payload.activeVfx, payload.allVfxPresets),
-    null,
-    2,
-  );
-  const glslText = generateGlslShader(payload.activeVfx);
-  const physicsJson = JSON.stringify(
-    buildPhysicsJson(payload.physics, payload.blueprint.name),
-    null,
-    2,
-  );
-  const paletteJson = JSON.stringify(
-    {
-      assetName: payload.blueprint.name,
-      style: payload.blueprint.style,
-      palette: payload.blueprint.palette,
-    },
-    null,
-    2,
-  );
-
-  const encoder = new TextEncoder();
-  const entries: Array<{
-    path: string;
-    content: string | Uint8Array;
-    description: string;
-  }> = [
-    {
-      path: 'sprites/spritesheet.png',
-      content: pngBytes,
-      description: 'Sprite sheet PNG (idle, corsa, salto, attacco)',
-    },
-    {
-      path: 'sprites/spritesheet.svg',
-      content: svgText,
-      description: 'Sprite sheet vettoriale SVG scalabile',
-    },
-    {
-      path: 'models/model_procedural.gltf',
-      content: gltfText,
-      description: 'Modello 3D procedurale GLTF 2.0 esportato da Three.js',
-    },
-    {
-      path: 'data/animations.json',
-      content: animationsJson,
-      description: 'Clip animazioni, FPS, rettangoli frame e coordinate pivot',
-    },
-    {
-      path: 'vfx/vfx_presets.json',
-      content: vfxJson,
-      description: 'Parametri sistemi particellari configurati nel VFX Lab',
-    },
-    {
-      path: 'vfx/vfx_shader.glsl',
-      content: glslText,
-      description: 'Codice Vertex + Fragment Shader GLSL sincronizzato',
-    },
-    {
-      path: 'data/physics.json',
-      content: physicsJson,
-      description: 'Gravità, attrito, massa, rimbalzo e hitbox personaggio/oggetti',
-    },
-    {
-      path: 'palette.json',
-      content: paletteJson,
-      description: 'Palette colori coerente condivisa tra tutti gli asset',
-    },
-  ];
-
-  const manifestFiles = entries.map((e) => {
-    zip.file(e.path, e.content);
+  const addFile = (path: string, data: string | Uint8Array, description: string) => {
+    zip.file(path, data);
     const sizeBytes =
-      typeof e.content === 'string'
-        ? encoder.encode(e.content).byteLength
-        : e.content.byteLength;
-    return {
-      path: e.path,
-      sizeBytes,
-      description: e.description,
-    };
-  });
+      typeof data === 'string' ? new TextEncoder().encode(data).length : data.byteLength;
+    files.push({ path, sizeBytes, description });
+  };
+
+  // 1. Godot 4.8 Forward+ PBR Maps (Albedo, OpenGL +Y Normal, Packed ORM R=AO G=Rough B=Metal)
+  const maps = generatePs2PbrMaps(input.pbrConfig);
+  const albedoPng = dataUrlToUint8Array(
+    rgbaBufferToPngDataUrl(maps.albedo, maps.width, maps.height),
+  );
+  const normalPng = dataUrlToUint8Array(
+    rgbaBufferToPngDataUrl(maps.normalOpenGL, maps.width, maps.height),
+  );
+  const ormPng = dataUrlToUint8Array(
+    rgbaBufferToPngDataUrl(maps.orm, maps.width, maps.height),
+  );
+
+  addFile(
+    'textures/albedo.png',
+    albedoPng,
+    `PS2 PBR Albedo ${maps.width}x${maps.height} (Palette PS2 Gritty Industrial)`,
+  );
+  addFile(
+    'textures/normal_opengl.png',
+    normalPng,
+    `Normal Map OpenGL (+Y up) ${maps.width}x${maps.height} per Godot 4.8`,
+  );
+  addFile(
+    'textures/orm.png',
+    ormPng,
+    `Mappa ORM impacchettata (R=AO, G=Roughness, B=Metallic) ${maps.width}x${maps.height}`,
+  );
+  addFile(
+    'textures/pbr_material.json',
+    JSON.stringify(buildGodotPbrMaterialJson(input.pbrConfig), null, 2),
+    'Configurazione StandardMaterial3D Godot 4.8 Forward+',
+  );
+
+  // 2. Combat Timing & Hitbox Timeline (60 FPS)
+  addFile(
+    'combat/combat_timings.json',
+    JSON.stringify(buildCombatTimingsJson(input.combatMoves), null, 2),
+    'Frame data 60 FPS (Startup/Active/Recovery), 5 tag canonici, cancel, i-frames e volumi Y-Up/-Z',
+  );
+
+  // 3. Godot 4.8 VFX & .gdshader (active shader + companion spatial/canvas_item shader + vfx_presets.json)
+  const activeVfx = input.allVfxPresets[input.activeVfxPreset];
+  addFile(
+    `vfx/${activeVfx.shaderFileName}`,
+    generateGodotShaderCode(activeVfx),
+    `Shader Godot 4.8 (${activeVfx.shaderType}) — ${activeVfx.name}`,
+  );
+
+  const companionId: GodotVfxPresetId =
+    activeVfx.shaderType === 'spatial' ? 'ui_dark_glass_glitch' : 'hit_spark_heavy';
+  const companionVfx = input.allVfxPresets[companionId];
+  addFile(
+    `vfx/${companionVfx.shaderFileName}`,
+    generateGodotShaderCode(companionVfx),
+    `Shader Godot 4.8 (${companionVfx.shaderType}) — ${companionVfx.name}`,
+  );
+
+  addFile(
+    'vfx/vfx_presets.json',
+    JSON.stringify(
+      buildGodotVfxPresetsJson(input.activeVfxPreset, input.allVfxPresets),
+      null,
+      2,
+    ),
+    'Preset 1:1 GPUParticles3D & ParticleProcessMaterial per Godot 4.8',
+  );
+
+  // 4. Godot 4.8 3D Arena Fighter Physics
+  addFile(
+    'physics/fighter_physics.json',
+    JSON.stringify(buildGodotFighterPhysicsJson(input.fighterPhysics), null, 2),
+    'Parametri CharacterBody3D + CapsuleShape3D (Y-Up, -Z Forward, minY = 0 m)',
+  );
 
   const manifest: ExportManifest = {
     exportedAt: new Date().toISOString(),
-    files: manifestFiles,
+    files,
   };
 
   zip.file(
@@ -180,9 +167,13 @@ export async function exportVisualPhysicsPack(
     JSON.stringify(
       {
         studio: 'SIAG Visual & Physics Studio',
-        assetName: payload.blueprint.name,
-        prompt: payload.blueprint.prompt,
-        style: payload.blueprint.style,
+        project: 'The Slaughter~out!?',
+        targetEngine: 'Godot 4.8 (GDScript, Forward+ PBR)',
+        pipelinePolicy: {
+          meshGeneration3D: 'EXCLUDED — Delegated to external 3DForge pipeline',
+          shaders: 'Native Godot 4.8 .gdshader only (spatial & canvas_item)',
+          coordinates: 'Y-Up, -Z Forward, meters, minY = 0.0',
+        },
         ...manifest,
       },
       null,
@@ -191,6 +182,11 @@ export async function exportVisualPhysicsPack(
   );
 
   const blob = await zip.generateAsync({ type: 'blob' });
-  triggerBlobDownload(blob, `${safeSlug}-siag-pack.zip`);
+  const slug = input.pbrConfig.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  triggerBlobDownload(blob, `slaughter-out-godot48-${slug || 'pack'}.zip`);
+
   return manifest;
 }

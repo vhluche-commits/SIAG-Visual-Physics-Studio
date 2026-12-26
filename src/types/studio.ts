@@ -1,148 +1,172 @@
-export type ToolId = 'generator' | 'animation' | 'vfx' | 'physics';
+export type ToolId = 'pbr' | 'combat' | 'vfx' | 'physics';
 
-export type ArtStyle = 'pixel' | 'vector' | 'lowpoly3d';
+// ============================================================
+// 1. PS2 PBR Texture, Decal & Icon Lab (Godot 4.8 Forward+)
+// ============================================================
+export type PbrAssetCategory = 'texture' | 'decal' | 'icon';
 
-export type AssetArchetype =
-  | 'knight'
-  | 'mage'
-  | 'drone'
-  | 'golem'
-  | 'ranger'
-  | 'starfighter';
+export type PbrResolution = 128 | 256 | 512;
 
-export type WeaponType = 'sword' | 'staff' | 'blaster' | 'hammer' | 'twinblade' | 'none';
+export type PbrPatternId =
+  | 'concrete_grit'
+  | 'rusted_grate'
+  | 'bolted_steel'
+  | 'slaughter_tile'
+  | 'hazard_stripe'
+  | 'decal_crater'
+  | 'decal_oil_rust'
+  | 'decal_ringout'
+  | 'icon_guard_break'
+  | 'icon_jankie_link'
+  | 'icon_special_sp'
+  | 'icon_sub_l1';
 
-export type AnimationClipName = 'idle' | 'corsa' | 'salto' | 'attacco';
-
-export interface ColorPalette {
+export interface Ps2IndustrialPalette {
   id: string;
   name: string;
-  primary: string;
-  secondary: string;
-  accent: string;
-  shadow: string;
-  highlight: string;
+  anthracite: string;
+  oxidizedSteel: string;
+  industrialRust: string;
+  warningAmber: string;
+  terminalCyan: string;
+  grittyConcrete: string;
 }
 
-export interface AssetBlueprint {
+export interface PbrMaterialConfig {
   name: string;
+  category: PbrAssetCategory;
+  pattern: PbrPatternId;
+  resolution: PbrResolution;
   prompt: string;
-  style: ArtStyle;
-  archetype: AssetArchetype;
-  weapon: WeaponType;
-  hasCape: boolean;
-  hasWings: boolean;
-  hasHorns: boolean;
-  hasVisor: boolean;
-  hasFloatingCore: boolean;
   seed: number;
-  silhouetteScale: {
-    head: number;
-    torsoWidth: number;
-    limbLength: number;
-  };
-  palette: ColorPalette;
+  detailScale: number; // 1..8
+  wearAmount: number; // 0..1
+  gritPosterize: number; // 0..1 (PS2 16-bit gritty quantization/dither)
+  roughnessBase: number; // 0..1
+  metallicBase: number; // 0..1
+  aoStrength: number; // 0..1
+  normalStrength: number; // 0.2..3.0
+  accentColorKey: 'warningAmber' | 'industrialRust' | 'terminalCyan' | 'oxidizedSteel';
 }
 
-export interface PivotPoint {
-  x: number; // normalized 0..1
-  y: number; // normalized 0..1
+// ============================================================
+// 2. Combat Timing & Hitbox Timeline (60 FPS — Godot Y-Up, -Z Forward)
+// ============================================================
+export type CanonicalMoveTag =
+  | 'base'
+  | 'guard_break'
+  | 'special_sp'
+  | 'jankie_link'
+  | 'substitution_l1';
+
+export interface GodotVec3 {
+  x: number;
+  y: number;
+  z: number;
 }
 
-export interface AnimationClipConfig {
-  name: AnimationClipName;
-  label: string;
-  row: number;
-  frameCount: number;
-  fps: number;
-  loop: boolean;
-  pingPong: boolean;
-  pivot: PivotPoint;
-  frameDurations: number[]; // multiplier per frame (1.0 = normal)
+export interface GodotBoxVolume {
+  center: GodotVec3; // meters, Y-Up, -Z Forward, minY = center.y - size.y/2 >= 0
+  size: GodotVec3; // width (X), height (Y), depth (Z) in meters
 }
 
-export interface AnimationsJsonOutput {
-  schemaVersion: string;
-  assetName: string;
-  style: ArtStyle;
-  spriteSheet: {
-    file: string;
-    svgFile: string;
-    frameWidth: number;
-    frameHeight: number;
-    columns: number;
-    rows: number;
-    sheetWidth: number;
-    sheetHeight: number;
-  };
-  clips: Record<
-    AnimationClipName,
-    {
-      fps: number;
-      frameDurationMs: number;
-      loop: boolean;
-      pingPong: boolean;
-      pivot: PivotPoint;
-      frames: Array<{
-        index: number;
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-        durationMultiplier: number;
-      }>;
-    }
-  >;
+export interface FrameWindow {
+  startFrame: number; // 1-indexed inclusive (0 = disabled)
+  endFrame: number; // 1-indexed inclusive
 }
 
-export type VfxPresetId = 'esplosione' | 'scia' | 'aura_magica' | 'impatto';
-
-export interface VfxConfig {
-  presetId: VfxPresetId;
+export interface CombatMoveData {
+  id: string;
   name: string;
-  emissionRate: number; // particles per second (or burst size for one-shot)
-  burstCount: number;
-  continuous: boolean;
+  inputNotation: string;
+  tag: CanonicalMoveTag;
+  startupFrames: number;
+  activeFrames: number;
+  recoveryFrames: number;
+  onHitAdvantage: number;
+  onBlockAdvantage: number;
+  damage: number;
+  hitstopFrames: number;
+  spDelta: number; // negative = cost, positive = gain
+  jpGain: number; // Jankie Point gain toward JP=100
+  cancelWindow: FrameWindow;
+  invulnWindow: FrameWindow;
+  hitbox: GodotBoxVolume;
+  hurtbox: GodotBoxVolume;
+}
+
+// ============================================================
+// 3. Godot 4.8 VFX & .gdshader Lab
+// ============================================================
+export type GodotVfxPresetId =
+  | 'hit_spark_light'
+  | 'hit_spark_heavy'
+  | 'guard_break_shockwave'
+  | 'jankie_link_aura'
+  | 'special_sp_trail'
+  | 'substitution_l1_flash'
+  | 'ui_dark_glass_glitch';
+
+export type GodotShaderType = 'spatial' | 'canvas_item';
+
+export type GodotEmissionShape = 'POINT' | 'SPHERE' | 'RING' | 'BOX';
+
+export interface ColorRampStop {
+  offset: number; // 0..1
+  color: string; // #RRGGBB
+  alpha: number; // 0..1
+}
+
+export interface GodotVfxConfig {
+  presetId: GodotVfxPresetId;
+  name: string;
+  shaderType: GodotShaderType;
+  shaderFileName: string;
+  // 1:1 Godot 4.8 GPUParticles3D
+  amount: number;
   lifetime: number; // seconds
-  speed: number; // px/s
-  spreadAngle: number; // degrees 0..360
-  sizeStart: number; // px
-  sizeEnd: number; // px
-  gravity: number; // px/s^2
-  turbulence: number; // 0..100
-  orbitStrength: number; // 0..100
-  blendMode: 'lighter' | 'source-over';
-  shape: 'circle' | 'spark' | 'ring' | 'diamond';
-  colorStart: string;
-  colorMid: string;
-  colorEnd: string;
-  shockwave: boolean;
-  glowIntensity: number; // 0..2
+  explosiveness: number; // 0..1
+  oneShot: boolean;
+  // 1:1 Godot 4.8 ParticleProcessMaterial
+  emissionShape: GodotEmissionShape;
+  emissionRadius: number; // meters
+  spread: number; // degrees 0..180
+  initialVelocityMin: number; // m/s
+  initialVelocityMax: number; // m/s
+  gravity: GodotVec3; // m/s^2 (Y-Up)
+  dampingMin: number;
+  dampingMax: number;
+  scaleCurve: [number, number, number]; // start, mid, end
+  colorRamp: [ColorRampStop, ColorRampStop, ColorRampStop];
+  // Shader Uniforms
+  additiveBlend: boolean;
+  emissionEnergy: number; // 0.5..6.0
+  distortionStrength: number; // 0..1
+  scanlineDensity: number; // 40..480 (canvas_item)
+  fresnelPower: number; // 0.5..6.0 (spatial)
+  ps2DitherSteps: number; // 4..32
+  shockwaveRing: boolean;
 }
 
-export interface HitboxConfig {
-  width: number;
-  height: number;
-  offsetX: number;
-  offsetY: number;
-}
-
-export interface PhysicsConfig {
-  gravity: number; // px/s^2 (e.g. 980)
-  friction: number; // 0..1
-  airDrag: number; // 0..0.2
-  characterMass: number; // kg
-  characterRestitution: number; // bounce 0..1
-  jumpForce: number; // px/s
-  moveSpeed: number; // px/s
-  characterHitbox: HitboxConfig;
-  objectMass: number; // kg
-  objectRestitution: number; // bounce 0..1
-  objectFriction: number; // 0..1
-  objectHitbox: {
-    width: number;
-    height: number;
-  };
+// ============================================================
+// 4. Godot 4.8 3D Arena Fighter Physics (Y-Up, -Z Forward, minY = 0)
+// ============================================================
+export interface FighterPhysicsConfig {
+  gravityMps2: number; // m/s^2 downward magnitude (e.g. 24.5)
+  juggleGravityScale: number; // multiplier during airborne hitstun
+  groundFrictionMps2: number; // deceleration on floor
+  airDrag: number; // 0..4
+  fighterMassKg: number;
+  wallBounceRestitution: number; // 0..0.95
+  floorBounceRestitution: number; // 0..0.85
+  knockbackDecay: number;
+  hitstopFramesHeavy: number; // frames @ 60 FPS
+  walkSpeedMps: number;
+  dashSpeedMps: number;
+  jumpVelocityMps: number;
+  arenaRadiusM: number; // wall boundary at ±arenaRadiusM
+  capsuleRadiusM: number;
+  capsuleHeightM: number; // grounded with minY = 0.00
 }
 
 export interface ExportManifest {

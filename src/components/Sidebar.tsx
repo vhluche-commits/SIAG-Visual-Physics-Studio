@@ -1,212 +1,223 @@
 import React from 'react';
 import {
-  Activity,
   Box,
   Download,
-  Film,
   Flame,
-  Loader2,
+  Gauge,
+  Layers,
+  Menu,
+  Timer,
   X,
 } from 'lucide-react';
-import { ColorPalette, ToolId } from '../types/studio';
+import { ToolId } from '../types/studio';
+import { PS2_GRITTY_INDUSTRIAL_PALETTE } from '../engine/pbrTextureEngine';
 
 interface SidebarProps {
   activeTool: ToolId;
-  onSelectTool: (tool: ToolId) => void;
-  assetName: string;
-  palette: ColorPalette;
+  onSelectTool: (id: ToolId) => void;
   onExportPack: () => void;
-  isExporting: boolean;
+  exporting: boolean;
   mobileOpen: boolean;
-  onCloseMobile: () => void;
+  onToggleMobile: () => void;
 }
 
-const TOOL_ITEMS: Array<{
+const TOOLS: Array<{
   id: ToolId;
   label: string;
-  subtitle: string;
-  icon: React.FC<{ className?: string }>;
+  sublabel: string;
+  icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
-    id: 'generator',
-    label: 'Modelli & Sprite 2D/3D',
-    subtitle: 'PNG, SVG, Three.js GLTF',
-    icon: Box,
+    id: 'pbr',
+    label: 'PS2 PBR Texture, Decal & Icon Lab',
+    sublabel: 'Albedo · Normal +Y · ORM',
+    icon: Layers,
   },
   {
-    id: 'animation',
-    label: 'Animation & Timeline',
-    subtitle: 'FPS, Pivot, animations.json',
-    icon: Film,
+    id: 'combat',
+    label: 'Combat Timing & Hitbox (60 FPS)',
+    sublabel: 'Frame Data · 5 Tag · Metri',
+    icon: Timer,
   },
   {
     id: 'vfx',
-    label: 'VFX & Shader Lab',
-    subtitle: 'Particelle, JSON, GLSL',
+    label: 'Godot 4.8 VFX & .gdshader Lab',
+    sublabel: 'spatial · canvas_item · JSON',
     icon: Flame,
   },
   {
     id: 'physics',
-    label: 'Physics Sandbox',
-    subtitle: 'Gravità, Hitbox, physics.json',
-    icon: Activity,
+    label: '3D Arena Fighter Physics',
+    sublabel: 'CharacterBody3D · Y-Up / -Z',
+    icon: Gauge,
   },
+];
+
+const PALETTE_SWATCHES = [
+  PS2_GRITTY_INDUSTRIAL_PALETTE.anthracite,
+  PS2_GRITTY_INDUSTRIAL_PALETTE.oxidizedSteel,
+  PS2_GRITTY_INDUSTRIAL_PALETTE.industrialRust,
+  PS2_GRITTY_INDUSTRIAL_PALETTE.warningAmber,
+  PS2_GRITTY_INDUSTRIAL_PALETTE.terminalCyan,
+  PS2_GRITTY_INDUSTRIAL_PALETTE.grittyConcrete,
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTool,
   onSelectTool,
-  assetName,
-  palette,
   onExportPack,
-  isExporting,
+  exporting,
   mobileOpen,
-  onCloseMobile,
+  onToggleMobile,
 }) => {
-  const swatches = [
-    { label: 'Primario', hex: palette.primary },
-    { label: 'Secondario', hex: palette.secondary },
-    { label: 'Accento', hex: palette.accent },
-    { label: 'Ombra', hex: palette.shadow },
-    { label: 'Luce', hex: palette.highlight },
-  ];
-
-  const sidebarContent = (
-    <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-[#263040] bg-[#141922] text-[#E6EDF3]">
-      {/* Brand header */}
-      <div className="flex items-center justify-between border-b border-[#263040] px-5 py-4">
-        <div className="min-w-0">
-          <div className="font-display text-[15px] font-bold tracking-tight text-white truncate">
-            SIAG Visual &amp; Physics Studio
+  const navContent = (
+    <div className="flex h-full flex-col justify-between gap-4 p-4">
+      <div className="flex flex-col gap-5">
+        {/* Brand Header */}
+        <div className="flex items-start justify-between gap-2 border-b border-slate-800/90 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-400">
+              <Box className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-extrabold tracking-tight text-slate-100">
+                SIAG Visual &amp; Physics
+              </h1>
+              <p className="truncate font-mono text-[10px] text-amber-400">
+                The Slaughter~out!? · Godot 4.8
+              </p>
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-slate-400 truncate">
-            Game Asset &amp; Simulation Suite
-          </div>
+          <button
+            type="button"
+            onClick={onToggleMobile}
+            aria-label="Chiudi menu laterale"
+            className="rounded p-1 text-slate-400 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label="Chiudi menu strumenti"
-          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
 
-      {/* 4 Studio Tools Navigation */}
-      <nav aria-label="Strumenti studio" className="flex-1 overflow-y-auto px-3 py-4">
-        <div className="mb-2 px-2 text-xs font-medium text-slate-400">
-          Strumenti di Produzione
-        </div>
-        <div className="space-y-1">
-          {TOOL_ITEMS.map((item, idx) => {
-            const Icon = item.icon;
-            const isActive = activeTool === item.id;
+        {/* 4 Specialized Modules */}
+        <nav aria-label="Strumenti SIAG Studio" className="flex flex-col gap-1.5">
+          {TOOLS.map((tool) => {
+            const Icon = tool.icon;
+            const active = activeTool === tool.id;
             return (
               <button
-                key={item.id}
+                key={tool.id}
                 type="button"
                 onClick={() => {
-                  onSelectTool(item.id);
-                  onCloseMobile();
+                  onSelectTool(tool.id);
+                  if (mobileOpen) onToggleMobile();
                 }}
-                aria-current={isActive ? 'page' : undefined}
-                className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 ${
-                  isActive
-                    ? 'bg-[#1F2735] text-white'
-                    : 'text-slate-300 hover:bg-[#19202C] hover:text-white'
+                aria-current={active ? 'page' : undefined}
+                className={`group flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                  active
+                    ? 'border-amber-500/50 bg-amber-500/12 text-white'
+                    : 'border-transparent bg-transparent text-slate-300 hover:border-slate-800 hover:bg-slate-900/70'
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                    isActive
-                      ? 'border-amber-500/50 bg-amber-500/15 text-amber-400'
-                      : 'border-[#263040] bg-[#0D1117] text-slate-400 group-hover:text-slate-200'
+                <Icon
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    active ? 'text-amber-400' : 'text-slate-400 group-hover:text-slate-200'
                   }`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
+                />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {idx + 1}. {item.label}
-                    </span>
-                  </div>
-                  <div className="truncate text-[11px] text-slate-400">
-                    {item.subtitle}
+                  <div className="text-xs font-semibold leading-snug">{tool.label}</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-slate-400">
+                    {tool.sublabel}
                   </div>
                 </div>
               </button>
             );
           })}
-        </div>
+        </nav>
+      </div>
 
-        {/* Shared Project Context & Coherent Palette */}
-        <div className="mt-6 border-t border-[#263040] pt-4 px-2">
-          <div className="text-xs font-medium text-slate-400">Progetto Attivo</div>
-          <div className="mt-1 truncate text-sm font-semibold text-slate-100">
-            {assetName}
-          </div>
-          <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400">
-            <span>Palette condivisa</span>
-            <span className="truncate max-w-[115px] text-slate-300">
-              {palette.name}
+      {/* Footer: Locked Palette & Unified Godot 4.8 Export Button */}
+      <div className="flex flex-col gap-3 border-t border-slate-800/90 pt-4">
+        <div className="rounded-lg border border-slate-800/90 bg-slate-950/75 p-2.5">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="font-semibold uppercase tracking-wider text-slate-300">
+              PS2 Gritty Industrial
             </span>
+            <span className="font-mono text-cyan-400">Forward+</span>
           </div>
-          <div className="mt-2 grid grid-cols-5 gap-1.5">
-            {swatches.map((s) => (
-              <div key={s.label} className="space-y-1">
-                <div
-                  title={`${s.label}: ${s.hex}`}
-                  className="h-5 w-full rounded border border-white/10"
-                  style={{ backgroundColor: s.hex }}
-                />
-              </div>
+          <div className="mt-2 grid grid-cols-6 gap-1">
+            {PALETTE_SWATCHES.map((hex) => (
+              <div
+                key={hex}
+                className="h-3.5 rounded-xs border border-slate-700/80"
+                style={{ backgroundColor: hex }}
+                title={hex}
+              />
             ))}
           </div>
+          <p className="mt-2 text-[10px] leading-tight text-slate-400">
+            Mesh 3D personaggi/arene gestite esternamente da 3DForge.
+          </p>
         </div>
-      </nav>
 
-      {/* Primary Action: Esporta Pacchetto Visivo */}
-      <div className="border-t border-[#263040] bg-[#10151D] p-4">
         <button
           type="button"
+          disabled={exporting}
           onClick={onExportPack}
-          disabled={isExporting}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-3.5 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/15 hover:bg-amber-400 disabled:opacity-60 transition-colors"
         >
-          {isExporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="h-4 w-4" />
-          )}
-          <span>{isExporting ? 'Esportazione...' : 'Esporta Pacchetto Visivo'}</span>
+          <Download className="h-4 w-4" />
+          {exporting ? 'Impacchettamento...' : 'Esporta Pacchetto Visivo'}
         </button>
-        <p className="mt-2 text-center text-[11px] text-slate-400">
-          PNG · SVG · GLTF · JSON · GLSL (.zip)
-        </p>
       </div>
-    </aside>
+    </div>
   );
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <div className="hidden h-full lg:block">{sidebarContent}</div>
-
-      {/* Mobile slide-over drawer */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Menu strumenti studio"
+      {/* Mobile Top Header */}
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/90 bg-[#0B0E14]/95 px-4 py-3 backdrop-blur-md lg:hidden">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleMobile}
+            aria-label="Apri menu strumenti"
+            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div>
+            <div className="text-xs font-bold text-slate-100">SIAG Visual &amp; Physics</div>
+            <div className="font-mono text-[10px] text-amber-400">The Slaughter~out!? · Godot 4.8</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={onExportPack}
+          className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-2.5 py-1.5 text-[11px] font-bold text-slate-950"
         >
-          <div
-            className="fixed inset-0 bg-black/70"
-            onClick={onCloseMobile}
+          <Download className="h-3.5 w-3.5" />
+          Esporta ZIP
+        </button>
+      </div>
+
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden w-[272px] shrink-0 border-r border-slate-800/90 bg-[#0B0E14]/90 backdrop-blur-md lg:block">
+        <div className="sticky top-0 h-screen overflow-y-auto">{navContent}</div>
+      </aside>
+
+      {/* Mobile Drawer Overlay */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div className="w-[280px] max-w-[85vw] border-r border-slate-800 bg-[#0B0E14] shadow-2xl">
+            {navContent}
+          </div>
+          <button
+            type="button"
+            aria-label="Chiudi overlay"
+            onClick={onToggleMobile}
+            className="flex-1 bg-black/60"
           />
-          <div className="relative z-10 h-full">{sidebarContent}</div>
         </div>
       )}
     </>

@@ -1,6 +1,6 @@
 {
   "name": "SIAG Visual & Physics Studio",
-  "description": "Studio completo per generare sprite sheet 2D, modelli 3D Low-Poly GLTF, animazioni con timeline e pivot, sistemi particellari VFX/GLSL e configurazioni fisiche pronte per lo sviluppo di videogiochi.",
+  "description": "Studio specializzato Godot 4.8 Forward+ PBR per The Slaughter~out!?: texture PS2 PBR (Albedo, Normal OpenGL +Y, ORM), timeline combattimento 60 FPS, VFX & .gdshader e fisica CharacterBody3D.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
